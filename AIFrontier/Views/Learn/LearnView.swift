@@ -55,7 +55,11 @@ struct LearnView: View {
         }
         .background(AppTheme.canvas)
         .navigationTitle(settings.text("Learn", "学习"))
-        .searchable(text: $searchText, prompt: settings.text("Search concepts and applications", "搜索概念与应用"))
+        .searchable(
+            text: $searchText,
+            placement: .navigationBarDrawer(displayMode: .always),
+            prompt: settings.text("Search concepts and applications", "搜索概念与应用")
+        )
         .navigationDestination(for: Lesson.self) { LessonDetailView(lesson: $0) }
         .onAppear {
             if !didInitializeLevel { selectedLevel = settings.preferredLevel; didInitializeLevel = true }
