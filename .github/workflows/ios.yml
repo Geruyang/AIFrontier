@@ -1,0 +1,47 @@
+name: iOS tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    name: ${{ matrix.device }}
+    runs-on: xcode-27
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - device: iPhone 18 Pro
+            test: ''
+          - device: iPad Pro 13-inch (M5)
+            test: AIFrontierUITests/AIFrontierUITests/testLessonAndQuizAdaptToWideDisplays
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      SIMULATOR_DEVICE: ${{ matrix.device }}
+      TEST_SELECTOR: ${{ matrix.test }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Run Release tests on the simulator
+        shell: bash
+        run: |
+          selection=()
+          if [[ -n "$TEST_SELECTOR" ]]; then
+            selection+=("-only-testing:$TEST_SELECTOR")
+          fi
+          xcodebuild -project AIFrontier.xcodeproj -scheme AIFrontier \
+            -configuration Release -parallel-testing-enabled NO \
+            -destination "platform=iOS Simulator,name=$SIMULATOR_DEVICE,OS=27.2" \
+            -resultBundlePath "$RUNNER_TEMP/AIFrontier.xcresult" \
+            ENABLE_TESTABILITY=YES ONLY_ACTIVE_ARCH=YES "${selection[@]}" test
+      - name: Summarize test results
+        if: ${{ !cancelled() }}
+        run: xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/AIFrontier.xcresult"
