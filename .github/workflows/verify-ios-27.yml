@@ -1,0 +1,31 @@
+name: Verify iOS 27 release compatibility
+
+on:
+  push:
+    branches: [codex/verify-ios-27-final]
+
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    runs-on: xcode-27
+    timeout-minutes: 50
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      SIMULATOR_MODEL: iPhone 18 Pro
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Test Release on iOS 27.2
+        run: |
+          set -eo pipefail
+          xcodebuild -version
+          xcrun simctl list devices available
+          xcodebuild -project AIFrontier.xcodeproj -scheme AIFrontier \
+            -configuration Release -parallel-testing-enabled NO \
+            -destination "platform=iOS Simulator,name=$SIMULATOR_MODEL,OS=27.2" \
+            -resultBundlePath "$RUNNER_TEMP/compatibility.xcresult" \
+            ENABLE_TESTABILITY=YES ONLY_ACTIVE_ARCH=YES test
+          xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/compatibility.xcresult"
