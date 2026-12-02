@@ -576,13 +576,14 @@ final class AIFrontierUITests: XCTestCase {
     }
 
     private func tapTab(_ identifier: String, label: String, in app: XCUIApplication) {
-        let tab = app.descendants(matching: .any).matching(identifier: identifier).firstMatch
-        if tab.waitForExistence(timeout: 1) {
-            tab.tap()
-        } else {
-            let phoneTab = app.tabBars.buttons[label]
-            XCTAssertTrue(phoneTab.waitForExistence(timeout: 5), "Missing tab \(identifier)")
+        let phoneTab = app.tabBars.buttons[label]
+        if phoneTab.waitForExistence(timeout: 2) {
             phoneTab.tap()
+            return
         }
+
+        let tab = app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+        XCTAssertTrue(tab.waitForExistence(timeout: 5), "Missing tab \(identifier)")
+        tab.tap()
     }
 }
