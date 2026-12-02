@@ -47,7 +47,9 @@ struct LessonDetailView: View {
                 }
                 .buttonStyle(.borderedProminent).tint(AppTheme.action).controlSize(.large)
             }
+            .frame(maxWidth: AppTheme.readingWidth, alignment: .leading)
             .padding()
+            .frame(maxWidth: .infinity)
         }
         .background(Color(.systemGroupedBackground))
         .navigationBarTitleDisplayMode(.inline)

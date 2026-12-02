@@ -22,6 +22,8 @@ struct PagePurposeView: View {
 }
 
 enum AppTheme {
+    // Keep long text and answer choices readable as the window grows.
+    static let readingWidth: CGFloat = 680
     static let teal = Color(uiColor: UIColor { traits in
         traits.userInterfaceStyle == .dark
             ? UIColor(red: 0.32, green: 0.88, blue: 0.81, alpha: 1)

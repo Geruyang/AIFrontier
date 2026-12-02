@@ -43,6 +43,43 @@ final class AIFrontierUITests: XCTestCase {
         app.buttons["quiz.done"].tap()
     }
 
+    func testLessonAndQuizAdaptToWideDisplays() throws {
+        let device = XCUIDevice.shared
+        device.orientation = .portrait
+        defer { device.orientation = .portrait }
+        let app = launchApp()
+        try XCTSkipUnless(app.frame.width >= 750, "Run this check on a wide iPad simulator.")
+
+        let lesson = app.buttons["lesson.course-explorer-what-ai"]
+        reveal(lesson, in: app)
+        lesson.tap()
+        XCTAssertTrue(app.buttons["lesson.startQuiz"].waitForExistence(timeout: 5))
+        device.orientation = .landscapeLeft
+        let landscape = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in app.frame.width > app.frame.height },
+            object: nil
+        )
+        wait(for: [landscape], timeout: 10)
+
+        let inlineQuiz = app.buttons.matching(
+            NSPredicate(format: "label == %@ AND identifier != %@", "Start knowledge check", "lesson.startQuiz")
+        ).firstMatch
+        reveal(inlineQuiz, in: app)
+        XCTAssertLessThanOrEqual(inlineQuiz.frame.width, 720)
+        inlineQuiz.tap()
+
+        let choice = app.buttons["quiz.choice.0"]
+        reveal(choice, in: app)
+        XCTAssertLessThanOrEqual(choice.frame.width, 720)
+        choice.tap()
+        XCTAssertTrue(app.buttons["quiz.next"].isEnabled)
+
+        device.orientation = .portrait
+        XCTAssertTrue(app.buttons["quiz.next"].isEnabled)
+        app.buttons["quiz.next"].tap()
+        XCTAssertTrue(app.staticTexts["Correct"].waitForExistence(timeout: 3))
+    }
+
     func testLearningLevelsExplainContentAndPurpose() {
         let app = launchApp()
         let levels = [

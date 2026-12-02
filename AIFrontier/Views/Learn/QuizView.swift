@@ -24,12 +24,17 @@ struct QuizView: View {
         NavigationStack {
             ScrollViewReader { proxy in
                 ScrollView {
-                    if complete { resultView.id("top") } else { questionView.id("top") }
+                    Group {
+                        if complete { resultView } else { questionView }
+                    }
+                    .frame(maxWidth: AppTheme.readingWidth)
+                    .padding()
+                    .frame(maxWidth: .infinity)
+                    .id("top")
                 }
                 .onChange(of: index) { _, _ in proxy.scrollTo("top", anchor: .top) }
                 .onChange(of: complete) { _, _ in proxy.scrollTo("top", anchor: .top) }
             }
-            .padding()
             .safeAreaInset(edge: .bottom) {
                 if !complete {
                     Button(settings.text(checked ? (index == lesson.questions.count - 1 ? "Finish" : "Next") : "Check answer", checked ? (index == lesson.questions.count - 1 ? "完成" : "下一题") : "检查答案")) { submit() }

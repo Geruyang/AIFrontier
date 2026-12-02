@@ -41,8 +41,9 @@ struct OnboardingView: View {
                     Button(settings.text("Skip", "跳过")) { settings.hasCompletedOnboarding = true }
                         .foregroundStyle(.secondary)
                 }
+                .frame(maxWidth: AppTheme.readingWidth)
                 .padding(24)
-                .frame(minHeight: proxy.size.height)
+                .frame(maxWidth: .infinity, minHeight: proxy.size.height)
             }
             .scrollBounceBehavior(.basedOnSize)
             .background(AppTheme.canvas)
