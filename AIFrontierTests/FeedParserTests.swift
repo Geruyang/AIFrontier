@@ -19,6 +19,70 @@ private func news(_ id: String, title: String = "Introducing a new AI model", da
 }
 
 final class FeedParserTests: XCTestCase {
+    func testEnglishReportQuotingChineseTermsStillGetsTranslated() throws {
+        let xml = """
+        <rss><channel><item><title>DeepSeek releases a new reasoning model</title>
+        <link>https://example.com/english</link><pubDate>2026-09-25T12:00:00Z</pubDate>
+        <description>The benchmark includes 中文 prompts and measures reasoning quality.</description></item></channel></rss>
+        """
+        let article = try XCTUnwrap(FeedParser.parse(data: Data(xml.utf8), source: testSource).first)
+        XCTAssertEqual(article.languageCode, "en")
+    }
+
+    func testChineseFeedKeepsLanguageAndLocalPublicationDate() throws {
+        let source = NewsSource.defaults.first { $0.id == "36kr" } ?? testSource
+        let xml = """
+        <rss><channel><language>zh-cn</language><item><title>阿里发布通义千问大模型</title>
+        <link>https://36kr.com/p/test</link><pubDate>2026-10-09 15:35:58  +0800</pubDate>
+        <description>中国人工智能模型正式开源。</description></item></channel></rss>
+        """
+        let article = try XCTUnwrap(FeedParser.parse(data: Data(xml.utf8), source: source).first)
+        XCTAssertEqual(article.languageCode, "zh-Hans")
+        XCTAssertEqual(article.publishedAt, ISO8601DateFormatter().date(from: "2026-10-09T07:35:58Z"))
+    }
+
+    func testSummaryEndsAtCompleteSentenceForTranslation() throws {
+        let sentence = "A new AI model improves reasoning and evaluation. "
+        let body = String(repeating: sentence, count: 20)
+        let xml = "<rss><channel><item><title>AI model release</title><link>https://example.com/a</link><pubDate>2026-09-25T12:00:00Z</pubDate><description>\(body)</description></item></channel></rss>"
+        let article = try XCTUnwrap(FeedParser.parse(data: Data(xml.utf8), source: testSource).first)
+        XCTAssertLessThanOrEqual(article.summary.count, 600)
+        XCTAssertTrue(article.summary.hasSuffix("evaluation."), "Do not send a cut-off sentence to Apple Translation")
+    }
+
+    func testNumericAndNamedHTMLEntitiesBecomeReadableTranslationInput() throws {
+        let xml = """
+        <rss><channel><item><title><![CDATA[AI &#8220;open&#8221; &amp; model release]]></title>
+        <link>https://example.com/entities</link><pubDate>2026-09-25T12:00:00Z</pubDate>
+        <description><![CDATA[<p>&ldquo;AI&rdquo; &#x2014; &#8220;open&#8221; &#x1F916; &hellip; &amp; data &lt; 5%. &amp;#8217;</p>]]></description></item></channel></rss>
+        """
+        let article = try XCTUnwrap(FeedParser.parse(data: Data(xml.utf8), source: testSource).first)
+        XCTAssertEqual(article.title, "AI “open” & model release")
+        XCTAssertEqual(article.summary, "“AI” — “open” 🤖 … & data < 5%. ’")
+    }
+
+    func testHTMLCommentsAndFormattingDoNotLeakIntoTranslationInput() throws {
+        let xml = """
+        <rss><channel><item><title>AI research</title><link>https://example.com/a</link><pubDate>2026-09-25T12:00:00Z</pubDate>
+        <description><![CDATA[<!-- wp:paragraph --><p>A <mark>new</mark> <q>AI</q> model with error < 5% and throughput > 100.</p><!-- /wp:paragraph -->]]></description>
+        </item></channel></rss>
+        """
+        XCTAssertEqual(try FeedParser.parse(data: Data(xml.utf8), source: testSource).first?.summary, "A new AI model with error < 5% and throughput > 100.")
+    }
+
+    func testComparisonsSurvivePlainTextAndHTMLCleaning() throws {
+        for body in [
+            "Error &lt; 5% and throughput &gt; 100 tokens/s.",
+            "<![CDATA[<p>Error &lt; 5% and <b>throughput</b> &gt; 100 tokens/s.</p>]]>",
+            "<![CDATA[<p>Error < 5% and <b>throughput</b> > 100 tokens/s.</p>]]>"
+        ] {
+            let xml = "<rss><channel><item><title>AI research &lt; 5% error &gt; 100 tokens/s</title><link>https://example.com/a</link><pubDate>2026-09-25T12:00:00Z</pubDate><description>\(body)</description></item></channel></rss>"
+            let article = try XCTUnwrap(FeedParser.parse(data: Data(xml.utf8), source: testSource).first)
+            XCTAssertEqual(article.title, "AI research < 5% error > 100 tokens/s")
+            XCTAssertEqual(article.summary, "Error < 5% and throughput > 100 tokens/s.")
+        }
+    }
+
     func testParsesRSSAndRemovesMarkup() throws {
         let xml = """
         <rss><channel><item><title>Model &amp; Data</title><link>https://example.com/a</link><guid>item-a</guid>
@@ -107,6 +171,53 @@ final class FeedParserTests: XCTestCase {
 }
 
 final class NewsSelectionTests: XCTestCase {
+    func testEnglishModelNamesAndAIWithoutSpacesInChineseHeadlinesAreRecognized() {
+        let input = [news("mixed-ai", title: "百度AI推理工具发布"),
+                     news("deepseek-cn", title: "DeepSeek新版本上线"),
+                     news("qwen-version", title: "Qwen3.5开源发布")]
+        XCTAssertEqual(NewsSelection.select(input, now: testNow, balancingChinaCoverage: false).count, 3)
+        XCTAssertTrue(input.allSatisfy(NewsSelection.isChinaAI))
+    }
+
+    func testForeignReleaseComparingChinaModelDoesNotSatisfyDomesticQuota() {
+        XCTAssertFalse(NewsSelection.isChinaAI(news("comparison", title: "JetBrains 编程 AI 模型 Mellum2.1 发布：高负载推理吞吐量近 Qwen3.5-9B 两倍")))
+        XCTAssertTrue(NewsSelection.isChinaAI(news("domestic-release", title: "Qwen3.5 开源发布：推理性能超越同类模型")))
+    }
+
+    func testIncidentalCountryMentionDoesNotCountAsChinaAIReporting() {
+        let global = NewsArticle(id: "global-policy", title: "AI companies want to embed safety evaluators, but countries need their own", summary: "AI governance initiatives span the United States, China, and Africa.", url: URL(string: "https://example.com/global-policy")!, sourceName: "Rest of World", publishedAt: testNow, languageCode: "en", categories: ["AI"], isReviewed: false)
+        XCTAssertFalse(NewsSelection.isChinaAI(global))
+        XCTAssertTrue(NewsSelection.isChinaAI(news("china-policy", title: "China’s Regulators Take Aim at AI Companions")))
+    }
+
+    func testChineseAIAnnouncementsAreNotDiscardedByEnglishOnlyKeywords() {
+        let input = [news("qwen-cn", title: "阿里发布通义千问大模型，推理能力刷新纪录"),
+                     news("tsinghua", title: "清华具身智能模型登顶全球第一"),
+                     news("policy-cn", title: "中国人工智能安全监管新规发布"),
+                     news("phone", title: "小米手机新品开售"),
+                     news("tutorial-cn", title: "教程：如何训练人工智能大模型")]
+        XCTAssertEqual(Set(NewsSelection.select(input, now: testNow).map(\.id)),
+                       ["https://example.com/qwen-cn", "https://example.com/tsinghua", "https://example.com/policy-cn"])
+    }
+
+    func testChinaCoverageReservesOneThirdWithoutBreakingLatestOrder() {
+        let global = (0..<240).map { news("global-\($0)", date: testNow.addingTimeInterval(-Double($0))) }
+        let china = (0..<80).map { news("china-\($0)", title: "Qwen releases a new reasoning model", date: testNow.addingTimeInterval(-1000 - Double($0))) }
+        let selected = NewsSelection.select(global + china, now: testNow)
+        XCTAssertEqual(selected.count, 200)
+        XCTAssertGreaterThanOrEqual(selected.filter { $0.title.hasPrefix("Qwen") }.count, 67)
+        XCTAssertEqual(selected.first?.id, "https://example.com/global-0")
+        XCTAssertTrue(zip(selected, selected.dropFirst()).allSatisfy { $0.publishedAt >= $1.publishedAt })
+    }
+
+    func testLimitedChinaSupplyDoesNotGetDrownedOutByGlobalVolume() {
+        let global = (0..<20).map { news("global-\($0)") }
+        let china = [news("china", title: "DeepSeek releases a new AI model")]
+        let selected = NewsSelection.select(global + china, now: testNow)
+        XCTAssertEqual(selected.count, 3)
+        XCTAssertTrue(selected.contains { $0.id == "https://example.com/china" })
+    }
+
     func testRollingCalendarMonthIncludesBoundaryAndRejectsOldOrFutureNews() {
         let boundary = NewsSelection.monthStart(relativeTo: testNow)
         let input = [news("boundary", date: boundary), news("old", date: boundary.addingTimeInterval(-1)),
@@ -142,7 +253,7 @@ final class NewsSelectionTests: XCTestCase {
                      news("llama", title: "Llama 5 is now available"),
                      news("qwen", title: "Qwen releases a new reasoning model"),
                      news("copilot", title: "Introducing Microsoft Copilot updates")]
-        XCTAssertEqual(NewsSelection.select(input, now: testNow).count, 4)
+        XCTAssertEqual(NewsSelection.select(input, now: testNow, balancingChinaCoverage: false).count, 4)
     }
 
     func testSelectionCapsCacheAndSortsDates() {

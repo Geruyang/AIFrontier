@@ -14,6 +14,15 @@ final class TrendAnalyzerTests: XCTestCase {
         XCTAssertEqual(topics.first(where: { $0.id == "evaluation" })?.count, 1)
     }
 
+    func testOpenSourceRequiresExplicitPositiveEvidence() {
+        for title in ["New AI model release", "New dataset and library", "This model is not open source", "A non-open-source model", "This model is not an open-source release"] {
+            XCTAssertFalse(TrendAnalyzer.topics(from: [article(id: "no", title: title, summary: "Proprietary API")]).contains { $0.id == "open-source" }, title)
+        }
+        for title in ["An open-source model", "We open sourced our library", "Open source AI tools"] {
+            XCTAssertTrue(TrendAnalyzer.topics(from: [article(id: "yes", title: title, summary: "")]).contains { $0.id == "open-source" }, title)
+        }
+    }
+
     func testEmptyInputReturnsNoTopics() {
         XCTAssertTrue(TrendAnalyzer.topics(from: []).isEmpty)
     }

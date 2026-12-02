@@ -1,13 +1,13 @@
 import SwiftUI
 
 struct DiscoverView: View {
-    enum Filter: String, CaseIterable, Identifiable { case important, latest, saved; var id: String { rawValue } }
+    enum Filter: String, CaseIterable, Identifiable { case latest, important, saved; var id: String { rawValue } }
 
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var news: NewsService
     @EnvironmentObject private var store: LocalStore
     @EnvironmentObject private var translations: NewsTranslationStore
-    @State private var filter: Filter = .important
+    @State private var filter: Filter = .latest
     @State private var searchText = ""
     @State private var showSources = false
 
@@ -36,7 +36,7 @@ struct DiscoverView: View {
             FrontierHero(eyebrow: settings.text("THE AI BRIEF", "AI 前沿速览"),
                          title: settings.text("Stay one idea ahead.", "下一步，正在发生。"),
                          subtitle: settings.text("Research. Releases. Real possibilities.", "新研究、新发布、新可能。")) {
-                Label(filter == .saved ? settings.text("Saved articles · all dates", "收藏资讯 · 全部日期") : settings.text("Important AI news · past month", "重要 AI 新闻 · 近一个月"), systemImage: "sparkle")
+                Label(filter == .saved ? settings.text("Saved articles · all dates", "收藏资讯 · 全部日期") : (filter == .latest ? settings.text("Latest AI news · past month", "最新 AI 新闻 · 近一个月") : settings.text("Important AI news · past month", "重要 AI 新闻 · 近一个月")), systemImage: filter == .latest ? "clock" : "sparkle")
                     .font(.caption.weight(.medium)).foregroundStyle(.white.opacity(0.85))
             }
             .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 12, trailing: 0))
@@ -54,13 +54,24 @@ struct DiscoverView: View {
             }
 
             Picker(settings.text("Filter", "筛选"), selection: $filter) {
-                Text(settings.text("Important", "重要")).tag(Filter.important)
                 Text(settings.text("Latest", "最新")).tag(Filter.latest)
+                Text(settings.text("Important", "重要")).tag(Filter.important)
                 Text(settings.text("Saved", "已收藏")).tag(Filter.saved)
             }
             .pickerStyle(.segmented)
             .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 16, trailing: 0))
             .listRowBackground(Color.clear).listRowSeparator(.hidden)
+
+            if filter != .saved, !news.articles.isEmpty, !news.articles.contains(where: NewsSelection.isChinaAI) {
+                Text(settings.text("China AI sources are temporarily unavailable. Showing available news; pull to refresh to retry.", "中国 AI 资讯暂未获取到，当前显示已有新闻。下拉刷新可重试。"))
+                    .font(.footnote).foregroundStyle(.secondary)
+                    .listRowBackground(Color.clear).listRowSeparator(.hidden)
+            }
+
+            if settings.language == .simplifiedChinese {
+                NewsTranslationStatus(articles: filter == .saved ? store.savedArticles : news.articles)
+                    .listRowBackground(Color.clear).listRowSeparator(.hidden)
+            }
 
             if articles.isEmpty {
                 if news.state == .loading, filter != .saved {
@@ -118,6 +129,9 @@ private struct ArticleRow: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
                 Text(article.sourceName).font(.caption.bold()).foregroundStyle(AppTheme.teal)
+                if NewsSelection.isChinaAI(article) {
+                    Text(settings.text("China AI", "中国 AI")).font(.caption2).foregroundStyle(AppTheme.teal)
+                }
                 Spacer(minLength: 4)
                 if store.isBookmarked(article.id) { Image(systemName: "bookmark.fill").foregroundStyle(AppTheme.teal) }
             }
@@ -134,7 +148,9 @@ private struct ArticleRow: View {
                 .font(.subheadline).foregroundStyle(.secondary).lineLimit(featured ? 3 : 2)
             HStack(spacing: 8) {
                 Text(article.publishedAt, format: .dateTime.month().day().year())
-                if settings.language == .simplifiedChinese, translations.hasTranslation(for: article) { Text("· 译文") }
+                if settings.language == .simplifiedChinese, translations.hasAnyTranslation(for: article) {
+                    Text(translations.hasTranslation(for: article) ? "· 译文" : "· 部分译文")
+                }
             }.font(.caption).foregroundStyle(.secondary)
         }
         .padding(.vertical, featured ? 14 : 10)
@@ -158,6 +174,7 @@ struct NewsSourcesView: View {
 
     private func category(_ source: NewsSource) -> String {
         switch source.kind {
+        case "AI journalism": settings.text("AI media", "AI 专业媒体")
         case "Technology journalism": settings.text("Technology media", "科技媒体")
         case "University news", "University research announcement": settings.text("University", "大学机构")
         case "Official community and research": settings.text("Research & community", "研究与社区")
@@ -176,6 +193,10 @@ struct NewsSourcesView: View {
                     .font(.subheadline).foregroundStyle(.secondary)
                 if let date = news.lastRefresh {
                     LabeledContent(settings.text("Last updated", "最近更新")) { Text(date, format: .dateTime.month().day().hour().minute()) }
+                }
+                LabeledContent(settings.text("China AI coverage", "中国 AI 资讯")) {
+                    Text("\(news.articles.filter(NewsSelection.isChinaAI).count)/\(news.articles.count)")
+                        .accessibilityIdentifier("discover.chinaCoverage")
                 }
             }
             Section(settings.text("Publishers", "发布者")) {
@@ -199,6 +220,8 @@ struct NewsSourcesView: View {
                 ContentUnavailableView.search(text: searchText)
             }
             Section(settings.text("Updates", "资讯更新")) {
+                Text(settings.text("China AI coverage comes from specialist reporting and technology desks, including QbitAI, Leiphone, 36Kr, and ITHome. At least one third of the news list covers China AI when qualifying reports are available; stories remain ordered by publication time in Latest.", "中国 AI 资讯优先采用量子位、雷峰网等专业媒体，36 氪与 IT之家补充产业动态。获取到符合条件的报道时，中国 AI 内容至少占资讯列表的三分之一；“最新”仍按发布时间排列。"))
+                    .font(.footnote).foregroundStyle(.secondary)
                 Text(settings.text("Checks every 5 minutes while the app is active. Background updates depend on iOS, network access, and your Background App Refresh settings.", "使用时每 5 分钟检查更新。后台更新由 iOS 调度，取决于网络及系统的“后台 App 刷新”设置。"))
                     .font(.footnote).foregroundStyle(.secondary)
             }

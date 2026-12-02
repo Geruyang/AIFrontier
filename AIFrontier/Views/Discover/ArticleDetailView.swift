@@ -17,15 +17,15 @@ struct ArticleDetailView: View {
                 Text(article.publishedAt, format: .dateTime.month().day().year()).font(.subheadline).foregroundStyle(.secondary)
                 Divider()
                 Text(translations.translated(article.summary, language: settings.language)).font(.title3).lineSpacing(6)
-                if settings.language == .simplifiedChinese {
-                    if !translations.hasTranslation(for: article) { NewsTranslationStatus() }
-                    if translations.hasTranslation(for: article) {
-                        Text("译文 · 技术细节请以原文为准。")
+                if settings.language == .simplifiedChinese, article.languageCode.lowercased().hasPrefix("en") {
+                    NewsTranslationStatus(articles: [article])
+                    if translations.hasAnyTranslation(for: article) {
+                        Text(translations.hasTranslation(for: article) ? "译文 · 技术细节请以原文为准。" : "部分译文 · 技术细节请以原文为准。")
                             .font(.footnote).foregroundStyle(.secondary)
-                        DisclosureGroup("查看英文标题与摘要") {
-                            VStack(alignment: .leading, spacing: 10) { Text(article.title).bold(); Text(article.summary) }
-                        }
                     }
+                    DisclosureGroup("查看英文标题与摘要") {
+                        VStack(alignment: .leading, spacing: 10) { Text(article.title).bold(); Text(article.summary) }
+                    }.accessibilityIdentifier("article.originalText")
                 }
                 evidenceNotice
                 articleActions

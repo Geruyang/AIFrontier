@@ -7,7 +7,6 @@ struct AIFrontierApp: App {
     @StateObject private var settings: AppSettings
     @StateObject private var store: LocalStore
     @StateObject private var news: NewsService
-    @StateObject private var purchases: PurchaseManager
     @StateObject private var translations: NewsTranslationStore
 
     private let isUITesting: Bool
@@ -16,15 +15,14 @@ struct AIFrontierApp: App {
     init() {
         let arguments = ProcessInfo.processInfo.arguments
         let testing = arguments.contains("-ui-testing") || arguments.contains("-onboarding-ui-testing")
-        let storeKitTesting = arguments.contains("-storekit-ui-testing")
         let defaults = testing ? UserDefaults(suiteName: "AIFrontier.UITesting")! : .standard
-        if testing {
+        if testing, !arguments.contains("-preserve-ui-testing-data") {
             defaults.removePersistentDomain(forName: "AIFrontier.UITesting")
         }
         let localStore = LocalStore(defaults: defaults)
         if testing {
             localStore.updateArticles([
-                .init(id: "ui-news", title: "New AI model release", summary: "A simulated announcement used only by automated interface tests.",
+                .init(id: "ui-news", title: "New AI model release", summary: "A simulated open-source announcement used only by automated interface tests.",
                       url: URL(string: "https://example.com/ai-release")!, sourceName: NewsSource.defaults[0].name,
                       publishedAt: .now, languageCode: "en", categories: ["AI"], isReviewed: false)
             ])
@@ -32,15 +30,15 @@ struct AIFrontierApp: App {
         _settings = StateObject(wrappedValue: AppSettings(defaults: defaults))
         _store = StateObject(wrappedValue: localStore)
         _news = StateObject(wrappedValue: NewsService(store: localStore))
-        _purchases = StateObject(wrappedValue: PurchaseManager(startAutomatically: !testing))
         let translationStore = NewsTranslationStore(defaults: defaults)
-        if testing, arguments.contains("-chinese-news-ui-testing") {
+        if testing, arguments.contains("-chinese-news-ui-testing"), !arguments.contains("-live-translation-ui-testing") {
             defaults.set("zh-Hans", forKey: "app.language")
-            let inputs = translationStore.pending(for: localStore.data.cachedArticles)
+            let pending = translationStore.pending(for: localStore.data.cachedArticles)
+            let inputs = arguments.contains("-partial-translation-ui-testing") ? Array(pending.prefix(1)) : pending
             _ = translationStore.accept(inputs.map { .init(id: $0.id, source: $0.text, text: $0.text == "New AI model release" ? "新 AI 模型发布" : "仅用于自动化界面测试的模拟公告。") }, for: inputs)
         }
         _translations = StateObject(wrappedValue: translationStore)
-        isUITesting = testing || storeKitTesting
+        isUITesting = testing
     }
 
     var body: some Scene {
@@ -49,16 +47,12 @@ struct AIFrontierApp: App {
                 .environmentObject(settings)
                 .environmentObject(store)
                 .environmentObject(news)
-                .environmentObject(purchases)
                 .environmentObject(translations)
                 .task(id: scenePhase) {
                     guard !isUITesting else { return }
                     switch scenePhase {
                     case .active:
-                        // Keep news independent of StoreKit response times.
-                        async let entitlements: Void = purchases.refreshEntitlements()
                         await news.refreshWhileActive()
-                        await entitlements
                     case .background:
                         await scheduleRefresh()
                     default:

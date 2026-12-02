@@ -5,6 +5,14 @@ struct QuizView: View {
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var store: LocalStore
     let lesson: Lesson
+    @State private var choiceOrders: [[Int]]
+
+    init(lesson: Lesson) {
+        self.lesson = lesson
+        var generator = SystemRandomNumberGenerator()
+        _choiceOrders = State(initialValue: QuizOrdering.choices(for: lesson.questions, using: &generator))
+    }
+
     @State private var index = 0
     @State private var selected: Int?
     @State private var score = 0
@@ -65,7 +73,7 @@ struct QuizView: View {
                 .background(AppTheme.paleTeal, in: RoundedRectangle(cornerRadius: 14))
                 .accessibilityIdentifier("quiz.context")
             }
-            ForEach(question.choices.indices, id: \.self) { choiceIndex in
+            ForEach(choiceOrders[index], id: \.self) { choiceIndex in
                 Button {
                     selected = choiceIndex
                 } label: {

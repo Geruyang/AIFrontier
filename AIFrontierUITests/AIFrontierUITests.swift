@@ -7,6 +7,19 @@ final class AIFrontierUITests: XCTestCase {
         continueAfterFailure = false
     }
 
+    func testNewsOpensWithLatestFirstAndImportantRemainsAvailable() {
+        let app = launchApp()
+        tapTab("tab.discover", label: "Discover", in: app)
+        let segments = app.segmentedControls.firstMatch.buttons
+        XCTAssertTrue(segments.element(boundBy: 0).waitForExistence(timeout: 5))
+        XCTAssertEqual(segments.element(boundBy: 0).label, "Latest")
+        XCTAssertTrue(segments["Latest"].isSelected)
+        XCTAssertTrue(app.staticTexts["Latest AI news · past month"].exists)
+        segments["Important"].tap()
+        XCTAssertTrue(segments["Important"].isSelected)
+        XCTAssertTrue(app.staticTexts["Important AI news · past month"].exists)
+    }
+
     func testCompletesFirstLessonQuiz() {
         let app = launchApp()
         XCTAssertTrue(app.navigationBars["Learn"].waitForExistence(timeout: 5))
@@ -139,7 +152,7 @@ final class AIFrontierUITests: XCTestCase {
         let app = launchApp()
         tapTab("tab.discover", label: "Discover", in: app)
         XCTAssertTrue(app.navigationBars["Discover"].waitForExistence(timeout: 3))
-        XCTAssertTrue(app.staticTexts["Important AI news · past month"].exists)
+        XCTAssertTrue(app.staticTexts["Latest AI news · past month"].exists)
         app.staticTexts["New AI model release"].tap()
         XCTAssertTrue(app.buttons["Open original"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.buttons["Evidence note"].exists)
@@ -158,6 +171,115 @@ final class AIFrontierUITests: XCTestCase {
         XCTAssertFalse(app.buttons["quiz.choice.0"].isEnabled)
         app.buttons["quiz.next"].tap()
         XCTAssertTrue(app.staticTexts["Question 2 of 6"].waitForExistence(timeout: 3))
+    }
+
+    func testRealDeviceTranslationAndSavedCacheAfterRelaunch() throws {
+        #if targetEnvironment(simulator)
+        throw XCTSkip("Requires the real Apple Translation engine on a physical device")
+        #else
+        let monitor = addUIInterruptionMonitor(withDescription: "Translation language resource download") { dialog in
+            for label in ["Download", "Download Languages", "下载", "下载语言"] {
+                let button = dialog.buttons[label]
+                if button.exists { button.tap(); return true }
+            }
+            return false
+        }
+        defer { removeUIInterruptionMonitor(monitor) }
+        let app = launchApp(arguments: ["-ui-testing", "-chinese-news-ui-testing", "-live-translation-ui-testing"])
+        tapTab("tab.discover", label: "资讯", in: app)
+        let story = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "article.https://example.com/ai-release")).firstMatch
+        XCTAssertTrue(story.waitForExistence(timeout: 10))
+        story.tap()
+        let translated = app.staticTexts["译文 · 技术细节请以原文为准。"]
+        let deadline = Date().addingTimeInterval(150)
+        while !translated.exists && Date() < deadline {
+            for label in ["Download", "Download Languages", "下载", "下载语言"] {
+                let button = app.buttons[label]
+                if button.exists && button.isHittable { button.tap() }
+            }
+            if translated.waitForExistence(timeout: 2) { break }
+        }
+        XCTAssertTrue(translated.exists, "Both fields must be translated by the real engine, without preseeded translations")
+        XCTAssertFalse(app.staticTexts["New AI model release"].exists)
+        XCTAssertFalse(app.staticTexts["A simulated open-source announcement used only by automated interface tests."].exists)
+        attachScreenshot(app, name: "Physical device real Apple Translation output")
+        let original = app.buttons["查看英文标题与摘要"]
+        reveal(original, in: app)
+        original.tap()
+        XCTAssertTrue(app.staticTexts["New AI model release"].exists)
+        let save = app.buttons["收藏"]
+        reveal(save, in: app)
+        save.tap()
+        XCTAssertTrue(app.buttons["已收藏"].exists)
+        app.terminate()
+        app.launchArguments.append("-preserve-ui-testing-data")
+        app.launch()
+        tapTab("tab.library", label: "资料库", in: app)
+        XCTAssertTrue(app.staticTexts["译文"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["New AI model release"].exists)
+        attachScreenshot(app, name: "Physical device translated bookmark after relaunch")
+        #endif
+    }
+
+    func testRealDeviceLiveNewsHasChinaCoverageAndLatestDefault() throws {
+        #if targetEnvironment(simulator)
+        throw XCTSkip("Live production news verification runs on the connected physical device")
+        #else
+        // Normal launch uses real sources and preserves the user's data. No test feed or translation seeds.
+        let app = XCUIApplication()
+        app.launchArguments = []
+        app.launch()
+        if app.buttons["Skip"].waitForExistence(timeout: 3) { app.buttons["Skip"].tap() }
+        else if app.buttons["跳过"].exists { app.buttons["跳过"].tap() }
+        let chinese = app.tabBars.buttons["资讯"].exists
+        tapTab("tab.discover", label: chinese ? "资讯" : "Discover", in: app)
+        let segments = app.segmentedControls.firstMatch.buttons
+        XCTAssertTrue(segments.element(boundBy: 0).waitForExistence(timeout: 10))
+        XCTAssertEqual(segments.element(boundBy: 0).label, chinese ? "最新" : "Latest")
+        XCTAssertTrue(segments.element(boundBy: 0).isSelected)
+        app.swipeDown() // Pull to refresh the real catalog instead of relying on the foreground cadence.
+        app.swipeDown() // The first gesture can reveal the collapsed search field.
+        app.buttons["discover.sources"].tap()
+        let coverage = app.staticTexts["discover.chinaCoverage"]
+        XCTAssertTrue(coverage.waitForExistence(timeout: 10))
+        let deadline = Date().addingTimeInterval(90)
+        var counts: [Int] = []
+        repeat {
+            // LabeledContent combines its label and value in the accessibility hierarchy.
+            let label = coverage.label
+            if let range = label.range(of: #"[0-9]+/[0-9]+"#, options: .regularExpression) {
+                counts = label[range].split(separator: "/").compactMap { Int($0) }
+            }
+            if counts.count == 2, counts[0] > 0, counts[0] * 3 >= counts[1] { break }
+            Thread.sleep(forTimeInterval: 1)
+        } while Date() < deadline
+        XCTAssertEqual(counts.count, 2)
+        XCTAssertGreaterThan(counts.first ?? 0, 0, "Must fetch real China AI reports")
+        XCTAssertGreaterThanOrEqual((counts.first ?? 0) * 3, counts.last ?? 1)
+        XCTAssertTrue(app.staticTexts["量子位"].exists)
+        XCTAssertTrue(app.staticTexts["雷峰网"].exists)
+        attachScreenshot(app, name: "Physical device live sources and China coverage")
+        app.buttons[chinese ? "完成" : "Done"].tap()
+        attachScreenshot(app, name: "Physical device live latest news")
+        #endif
+    }
+
+    func testPartialTranslationKeepsOriginalAndRetryReachable() {
+        let app = launchApp(arguments: ["-ui-testing", "-chinese-news-ui-testing", "-partial-translation-ui-testing"])
+        tapTab("tab.discover", label: "资讯", in: app)
+        XCTAssertTrue(app.buttons["translation.retry"].waitForExistence(timeout: 5))
+        app.staticTexts["新 AI 模型发布"].tap()
+        XCTAssertTrue(app.staticTexts["部分译文 · 技术细节请以原文为准。"].waitForExistence(timeout: 5))
+        let original = app.buttons["查看英文标题与摘要"]
+        reveal(original, in: app)
+        original.tap()
+        XCTAssertTrue(app.staticTexts["New AI model release"].exists)
+        let retry = app.buttons["translation.retry"]
+        reveal(retry, in: app)
+        retry.tap()
+        XCTAssertTrue(app.staticTexts["新 AI 模型发布"].exists)
+        XCTAssertTrue(app.staticTexts["New AI model release"].exists)
+        attachScreenshot(app, name: "Partial translation keeps local English and retry")
     }
 
     func testChineseNewsDisplaysTranslationAndEnglishOriginal() {
@@ -190,15 +312,11 @@ final class AIFrontierUITests: XCTestCase {
         let lesson = app.buttons["lesson.course-expanded-university-guidance-strength"]
         XCTAssertTrue(lesson.waitForExistence(timeout: 5))
         lesson.tap()
-        #if DEVELOPER_ACCESS
         XCTAssertTrue(app.buttons["lesson.startQuiz"].waitForExistence(timeout: 3))
         app.buttons["lesson.startQuiz"].tap()
         XCTAssertTrue(app.staticTexts["Example for this question"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.staticTexts["An image helper increases emphasis on the user's garden-robot description."].exists)
         attachScreenshot(app, name: "New lesson explicit quiz example")
-        #else
-        XCTAssertTrue(app.staticTexts["AI Frontier Pro"].waitForExistence(timeout: 3))
-        #endif
     }
 
     private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
@@ -222,11 +340,7 @@ final class AIFrontierUITests: XCTestCase {
         }
         XCTAssertTrue(lesson.isHittable)
         lesson.tap()
-        #if DEVELOPER_ACCESS
         XCTAssertTrue(app.buttons["lesson.startQuiz"].waitForExistence(timeout: 5))
-        #else
-        XCTAssertTrue(app.staticTexts["AI Frontier Pro"].waitForExistence(timeout: 5))
-        #endif
     }
 
     func testLessonShowsExamplesIllustrationsAndSources() {
@@ -264,6 +378,9 @@ final class AIFrontierUITests: XCTestCase {
         app.staticTexts["Privacy summary"].tap()
         XCTAssertTrue(app.navigationBars["Privacy summary"].waitForExistence(timeout: 3))
         XCTAssertTrue(app.staticTexts["Stored on device"].exists)
+        let fullPolicy = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Read full privacy policy")).firstMatch
+        XCTAssertTrue(fullPolicy.waitForExistence(timeout: 3))
+        attachScreenshot(app, name: "Full privacy policy entry")
     }
 
     func testOnboardingSupportsChineseAndLargeText() {
@@ -313,8 +430,10 @@ final class AIFrontierUITests: XCTestCase {
         search.typeText("zzzz-no-such-concept")
         XCTAssertTrue(app.staticTexts["No lessons found"].waitForExistence(timeout: 5))
         app.buttons["learn.clearFilters"].tap()
-        reveal(app.buttons["lesson.course-explorer-what-ai"], in: app)
-        XCTAssertTrue(app.buttons["lesson.course-explorer-what-ai"].exists)
+        XCTAssertFalse(app.staticTexts["No lessons found"].exists)
+        XCTAssertFalse((search.value as? String ?? "").contains("zzzz-no-such-concept"))
+        // Verify restored results while the search keyboard remains open.
+        XCTAssertTrue(app.buttons["lesson.course-explorer-what-ai"].waitForExistence(timeout: 5))
     }
 
     func testFailedQuizAppearsInReviewAndCanResume() {
@@ -359,6 +478,57 @@ final class AIFrontierUITests: XCTestCase {
         app.buttons["Close"].tap()
         app.alerts.buttons["Leave quiz"].tap()
         XCTAssertTrue(app.buttons["lesson.startQuiz"].waitForExistence(timeout: 3))
+    }
+
+    func testAllContentIsFreeAndHistoricalSubscriptionsCanBeManaged() {
+        let app = launchApp()
+        XCTAssertFalse(app.buttons["learn.pro"].exists)
+        tapTab("tab.library", label: "Library", in: app)
+        app.buttons["library.settings"].tap()
+        XCTAssertTrue(app.staticTexts["All content is free"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Restore purchases"].exists)
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Manage previous subscriptions")).firstMatch.exists)
+        app.buttons["Terms of use"].tap()
+        XCTAssertTrue(app.staticTexts["Free access"].waitForExistence(timeout: 5))
+    }
+
+    func testPreviouslyPaidLessonRemainsAccessibleAfterRelaunch() {
+        let app = launchApp()
+        let search = app.searchFields.firstMatch
+        search.tap()
+        search.typeText("Guidance strength")
+        app.buttons["lesson.course-expanded-university-guidance-strength"].tap()
+        XCTAssertTrue(app.buttons["lesson.startQuiz"].waitForExistence(timeout: 5))
+        app.terminate()
+        let resumed = launchApp(arguments: ["-ui-testing", "-preserve-ui-testing-data"])
+        let next = resumed.buttons["learn.continue"]
+        XCTAssertTrue(next.waitForExistence(timeout: 5))
+        next.tap()
+        XCTAssertTrue(resumed.buttons["lesson.startQuiz"].waitForExistence(timeout: 5))
+    }
+
+    func testCaptureAppStoreEnglishScreenshots() {
+        captureAppStoreScreenshots(chinese: false)
+    }
+
+    func testCaptureAppStoreChineseScreenshots() {
+        captureAppStoreScreenshots(chinese: true)
+    }
+
+    private func captureAppStoreScreenshots(chinese: Bool) {
+        let app = launchApp(arguments: chinese ? ["-ui-testing", "-chinese-news-ui-testing"] : ["-ui-testing"])
+        let locale = chinese ? "zh-Hans" : "en-US"
+        XCTAssertTrue(XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch.waitForNonExistence(timeout: 30), "Dismiss system alerts before capturing store screenshots")
+        XCTAssertTrue(app.staticTexts[chinese ? "探索 AI，拓展你的可能。" : "Make AI your next skill."].waitForExistence(timeout: 5))
+        attachScreenshot(app, name: "AppStore-\(locale)-01-Learn")
+        let lesson = app.buttons["lesson.course-explorer-what-ai"]
+        reveal(lesson, in: app)
+        lesson.tap()
+        XCTAssertTrue(app.buttons["lesson.startQuiz"].waitForExistence(timeout: 5))
+        attachScreenshot(app, name: "AppStore-\(locale)-02-Lesson")
+        app.buttons["lesson.startQuiz"].tap()
+        XCTAssertTrue(app.buttons["quiz.choice.0"].waitForExistence(timeout: 5))
+        attachScreenshot(app, name: "AppStore-\(locale)-03-Quiz")
     }
 
     private func launchApp(arguments: [String] = ["-ui-testing"]) -> XCUIApplication {

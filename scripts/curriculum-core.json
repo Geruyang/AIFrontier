@@ -1304,7 +1304,7 @@
         "probability"
       ],
       "estimatedMinutes": 12,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-explorer-tables",
@@ -1536,7 +1536,7 @@
         "preprocessing"
       ],
       "estimatedMinutes": 12,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-explorer-features",
@@ -1767,7 +1767,7 @@
         "learning"
       ],
       "estimatedMinutes": 12,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-explorer-categories",
@@ -1999,7 +1999,7 @@
         "learning"
       ],
       "estimatedMinutes": 12,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-explorer-numbers",
@@ -2230,7 +2230,7 @@
         "regression"
       ],
       "estimatedMinutes": 12,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-explorer-feedback",
@@ -2462,7 +2462,7 @@
         "modelcards"
       ],
       "estimatedMinutes": 12,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-explorer-new-examples",
@@ -2694,7 +2694,7 @@
         "generalization"
       ],
       "estimatedMinutes": 12,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-explorer-pixels",
@@ -2926,7 +2926,7 @@
         "algebra"
       ],
       "estimatedMinutes": 12,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-explorer-sound",
@@ -3158,7 +3158,7 @@
         "aima"
       ],
       "estimatedMinutes": 12,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-explorer-meaning",
@@ -3390,7 +3390,7 @@
         "embeddings"
       ],
       "estimatedMinutes": 12,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-explorer-routes",
@@ -3621,7 +3621,7 @@
         "search"
       ],
       "estimatedMinutes": 12,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-explorer-recommendations",
@@ -3852,7 +3852,7 @@
         "recommendation"
       ],
       "estimatedMinutes": 12,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-explorer-robots",
@@ -4084,7 +4084,7 @@
         "agents"
       ],
       "estimatedMinutes": 12,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-explorer-generate",
@@ -4316,7 +4316,7 @@
         "diffusion"
       ],
       "estimatedMinutes": 12,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-explorer-facts",
@@ -4548,7 +4548,7 @@
         "rag"
       ],
       "estimatedMinutes": 12,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-explorer-privacy",
@@ -4780,7 +4780,7 @@
         "modelcards"
       ],
       "estimatedMinutes": 12,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-explorer-fairness",
@@ -5012,7 +5012,7 @@
         "datasheets"
       ],
       "estimatedMinutes": 12,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-secondary-search",
@@ -5940,7 +5940,7 @@
         "embeddings"
       ],
       "estimatedMinutes": 18,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-secondary-splits",
@@ -6172,7 +6172,7 @@
         "crossval"
       ],
       "estimatedMinutes": 18,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-secondary-metrics",
@@ -6404,7 +6404,7 @@
         "modelcards"
       ],
       "estimatedMinutes": 18,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-secondary-linear-fit",
@@ -6635,7 +6635,7 @@
         "regression"
       ],
       "estimatedMinutes": 18,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-secondary-neighbors",
@@ -6867,7 +6867,7 @@
         "algebra"
       ],
       "estimatedMinutes": 18,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-secondary-trees",
@@ -7098,7 +7098,7 @@
         "trees"
       ],
       "estimatedMinutes": 18,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-secondary-clusters",
@@ -7329,7 +7329,7 @@
         "clustering"
       ],
       "estimatedMinutes": 18,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-secondary-clean-data",
@@ -7561,7 +7561,7 @@
         "datasheets"
       ],
       "estimatedMinutes": 18,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-secondary-loss",
@@ -7793,7 +7793,7 @@
         "regression"
       ],
       "estimatedMinutes": 18,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-secondary-overfit",
@@ -8026,7 +8026,7 @@
         "dropout"
       ],
       "estimatedMinutes": 18,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-secondary-neurons",
@@ -8258,7 +8258,7 @@
         "backprop"
       ],
       "estimatedMinutes": 18,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-secondary-vision",
@@ -8489,7 +8489,7 @@
         "convolution"
       ],
       "estimatedMinutes": 18,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-secondary-tokens",
@@ -8721,7 +8721,7 @@
         "language"
       ],
       "estimatedMinutes": 18,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-secondary-prompt-context",
@@ -8954,7 +8954,7 @@
         "modelcards"
       ],
       "estimatedMinutes": 18,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-secondary-semantic",
@@ -9187,7 +9187,7 @@
         "rag"
       ],
       "estimatedMinutes": 18,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-secondary-rewards",
@@ -9419,7 +9419,7 @@
         "agents"
       ],
       "estimatedMinutes": 18,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-secondary-responsible-data",
@@ -9651,7 +9651,7 @@
         "modelcards"
       ],
       "estimatedMinutes": 18,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-university-formulation",
@@ -10580,7 +10580,7 @@
         "linear-regression"
       ],
       "estimatedMinutes": 25,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-university-logistic",
@@ -10813,7 +10813,7 @@
         "mlp"
       ],
       "estimatedMinutes": 25,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-university-minibatches",
@@ -11046,7 +11046,7 @@
         "minibatch"
       ],
       "estimatedMinutes": 25,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-university-validation",
@@ -11279,7 +11279,7 @@
         "dropout"
       ],
       "estimatedMinutes": 25,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-university-margin",
@@ -11511,7 +11511,7 @@
         "algebra"
       ],
       "estimatedMinutes": 25,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-university-ensemble",
@@ -11742,7 +11742,7 @@
         "trees"
       ],
       "estimatedMinutes": 25,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-university-pca",
@@ -11975,7 +11975,7 @@
         "algebra"
       ],
       "estimatedMinutes": 25,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-university-chain-rule",
@@ -12207,7 +12207,7 @@
         "mlp"
       ],
       "estimatedMinutes": 25,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-university-cnn",
@@ -12440,7 +12440,7 @@
         "pooling"
       ],
       "estimatedMinutes": 25,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-university-recurrent",
@@ -12674,7 +12674,7 @@
         "lstm"
       ],
       "estimatedMinutes": 25,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-university-transformer",
@@ -12906,7 +12906,7 @@
         "transformer"
       ],
       "estimatedMinutes": 25,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-university-word-vectors",
@@ -13139,7 +13139,7 @@
         "algebra"
       ],
       "estimatedMinutes": 25,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-university-adaptation",
@@ -13372,7 +13372,7 @@
         "modelcards"
       ],
       "estimatedMinutes": 25,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-university-rag-system",
@@ -13605,7 +13605,7 @@
         "modelcards"
       ],
       "estimatedMinutes": 25,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-university-diffusion-model",
@@ -13836,7 +13836,7 @@
         "diffusion"
       ],
       "estimatedMinutes": 25,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-university-mdp",
@@ -14068,7 +14068,7 @@
         "probability"
       ],
       "estimatedMinutes": 25,
-      "isFree": false
+      "isFree": true
     },
     {
       "id": "course-university-deployment",
@@ -14300,7 +14300,7 @@
         "datasheets"
       ],
       "estimatedMinutes": 25,
-      "isFree": false
+      "isFree": true
     }
   ]
 }

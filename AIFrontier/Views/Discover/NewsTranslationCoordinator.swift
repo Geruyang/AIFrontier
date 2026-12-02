@@ -18,7 +18,7 @@ struct NewsTranslationCoordinator: View {
         Color.clear.frame(width: 0, height: 0)
             .task(id: workID) {
                 translations.retainTranslations(for: articles)
-                guard scenePhase != .background, settings.language == .simplifiedChinese, !translations.failed, !translations.pending(for: articles).isEmpty else {
+                guard scenePhase != .background, settings.language == .simplifiedChinese, !translations.requiresExplicitRetry, !translations.pending(for: articles).isEmpty else {
                     configuration = nil
                     return
                 }
@@ -27,13 +27,19 @@ struct NewsTranslationCoordinator: View {
                 translations.markUnavailable()
                 #else
                 if configuration == nil {
-                    configuration = .init(source: Locale.Language(identifier: "en"), target: Locale.Language(identifier: "zh-Hans"))
+                    configuration = Self.makeConfiguration()
                 } else { configuration?.invalidate() }
                 #endif
             }
             .translationTask(configuration) { session in
+                guard !translations.pending(for: articles).isEmpty else { return }
+                do { try await session.prepareTranslation() }
+                catch {
+                    if !Task.isCancelled { translations.markUnavailable() }
+                    return
+                }
+                guard !Task.isCancelled else { return }
                 await translations.run(inputs: translations.pending(for: articles)) { batch in
-                    try await session.prepareTranslation()
                     let responses = try await Self.translate(batch, using: session)
                     return responses.compactMap { response in
                         guard let id = response.clientIdentifier else { return nil }
@@ -41,6 +47,16 @@ struct NewsTranslationCoordinator: View {
                     }
                 }
             }
+    }
+
+    static func makeConfiguration() -> TranslationSession.Configuration {
+        let source = Locale.Language(identifier: "en")
+        let target = Locale.Language(identifier: "zh-Hans")
+        if #available(iOS 26.4, *) {
+            // Apple chooses the traditional engine when high-fidelity models are unavailable.
+            return .init(source: source, target: target, preferredStrategy: .highFidelity)
+        }
+        return .init(source: source, target: target)
     }
 
     nonisolated private static func translate(_ batch: [TranslationInput], using session: TranslationSession) async throws -> [TranslationSession.Response] {
@@ -51,12 +67,25 @@ struct NewsTranslationCoordinator: View {
 
 struct NewsTranslationStatus: View {
     @EnvironmentObject private var translations: NewsTranslationStore
+    let articles: [NewsArticle]
+
     var body: some View {
-        if translations.failed {
-            HStack {
-                Text("译文暂不可用，可先阅读原文。")
-                    .font(.footnote).foregroundStyle(.secondary)
-                Button("重试翻译") { translations.retry() }.font(.footnote).frame(minHeight: 44)
+        if !translations.pending(for: articles).isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                if translations.isTranslating {
+                    ProgressView(value: Double(translations.completedInputCount), total: Double(max(1, translations.totalInputCount)))
+                    Text("正在翻译 · 已完成 \(translations.completedInputCount)/\(translations.totalInputCount) 段文字")
+                        .font(.footnote).foregroundStyle(.secondary)
+                } else if translations.failed {
+                    Text("部分内容尚未翻译，已有译文已保留。可先阅读英文原文。")
+                        .font(.footnote).foregroundStyle(.secondary)
+                    Button("重试未完成的翻译") { translations.retry() }
+                        .font(.footnote).frame(minHeight: 44)
+                        .accessibilityIdentifier("translation.retry")
+                } else {
+                    Label("正在准备翻译…", systemImage: "character.bubble")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
             }
         }
     }

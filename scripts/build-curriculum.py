@@ -89,7 +89,7 @@ for index, (level, track, references, fields) in enumerate(rows):
         'Trial transparency': 'apple-subscriptions', 'Developer and public entitlements': 'apple-subscriptions'
     }
     if title in extra_by_title: references.append(extra_by_title[title])
-    content['lessons'].append({'id': lesson_id, 'order': 100 + index, 'track': track, 'level': level, 'title': bilingual(title, title_zh), 'summary': bilingual('Concept · Real application · Practical boundary', '概念 · 实际应用 · 使用边界'), 'keyIdea': bilingual(definition), 'sections': sections, 'questions': questions, 'estimatedMinutes': 5, 'isFree': False, 'referenceIDs': references})
+    content['lessons'].append({'id': lesson_id, 'order': 100 + index, 'track': track, 'level': level, 'title': bilingual(title, title_zh), 'summary': bilingual('Concept · Real application · Practical boundary', '概念 · 实际应用 · 使用边界'), 'keyIdea': bilingual(definition), 'sections': sections, 'questions': questions, 'estimatedMinutes': 5, 'isFree': True, 'referenceIDs': references})
 
 content['schemaVersion'] = 3
 assert len(content['lessons']) == 600

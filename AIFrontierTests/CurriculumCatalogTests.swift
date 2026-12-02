@@ -2,6 +2,31 @@ import XCTest
 @testable import AIFrontier
 
 final class CurriculumCatalogTests: XCTestCase {
+    func testQuizPresentationPreservesAnswerIdentityWithoutCyclicPositions() {
+        struct Seeded: RandomNumberGenerator {
+            var state: UInt64 = 927
+            mutating func next() -> UInt64 {
+                state = state &* 6364136223846793005 &+ 1442695040888963407
+                return state
+            }
+        }
+        var random = Seeded()
+        var cyclicPasses = 0
+        for lesson in CurriculumCatalog.lessons {
+            let orders = QuizOrdering.choices(for: lesson.questions, using: &random)
+            let positions = zip(lesson.questions, orders).map { question, order -> Int in
+                XCTAssertEqual(Set(order), Set(question.choices.indices))
+                XCTAssertEqual(order.count, question.choices.count)
+                return order.firstIndex(of: question.correctIndex)!
+            }
+            let correctAfterFeedback = positions.dropFirst().enumerated().filter { offset, position in
+                position == (positions[0] + offset + 1) % 3
+            }.count
+            if correctAfterFeedback * 3 >= lesson.questions.count * 2 { cyclicPasses += 1 }
+        }
+        XCTAssertLessThan(cyclicPasses, 150, "A feedback-derived cyclic strategy must not guarantee passing")
+    }
+
     func testSearchFindsApplicationsInEitherLanguageAndRespectsTheSchoolLevel() {
         let id = "course-expanded-university-guidance-strength"
         XCTAssertTrue(CurriculumCatalog.matchingLessons(query: "garden-robot description", level: .university).contains { $0.id == id })
@@ -13,7 +38,7 @@ final class CurriculumCatalogTests: XCTestCase {
         XCTAssertEqual(CurriculumCatalog.lessons.count, 600)
         XCTAssertEqual(CurriculumCatalog.lessons.flatMap(\.sections).count, 1800)
         XCTAssertEqual(CurriculumCatalog.questionCount, 1980)
-        XCTAssertEqual(CurriculumCatalog.lessons.filter(\.isFree).count, 9)
+        XCTAssertEqual(CurriculumCatalog.lessons.filter(\.isFree).count, 600)
         XCTAssertEqual(Set(CurriculumCatalog.lessons.map(\.id)).count, 600)
         let newLessons = CurriculumCatalog.lessons.filter { $0.id.hasPrefix("course-expanded-") }
         XCTAssertEqual(newLessons.count, 540)

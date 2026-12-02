@@ -133,6 +133,13 @@ struct QuizQuestion: Codable, Hashable, Identifiable, Sendable {
     let explanation: BilingualText
 }
 
+/// Permute presentation indices once per attempt; answer identity stays unchanged.
+enum QuizOrdering {
+    static func choices<R: RandomNumberGenerator>(for questions: [QuizQuestion], using generator: inout R) -> [[Int]] {
+        questions.map { Array($0.choices.indices).shuffled(using: &generator) }
+    }
+}
+
 struct Lesson: Codable, Hashable, Identifiable, Sendable {
     let id: String
     let order: Int
@@ -159,6 +166,10 @@ struct NewsSource: Codable, Hashable, Identifiable, Sendable {
     // Live GET + production-parser audit and publisher grouping: docs/NEWS-SOURCES-1.5.0.md.
     static let defaults: [NewsSource] = [
         .init(id: "openai", name: "OpenAI News", feedURL: URL(string: "https://openai.com/news/rss.xml")!, homepageURL: URL(string: "https://openai.com/news/")!, kind: "Official announcement"),
+        .init(id: "qbitai", name: "量子位", feedURL: URL(string: "https://www.qbitai.com/feed")!, homepageURL: URL(string: "https://www.qbitai.com/")!, kind: "AI journalism"),
+        .init(id: "36kr", name: "36氪", feedURL: URL(string: "https://www.36kr.com/feed")!, homepageURL: URL(string: "https://www.36kr.com/")!, kind: "Technology journalism"),
+        .init(id: "leiphone", name: "雷峰网", feedURL: URL(string: "https://www.leiphone.com/feed")!, homepageURL: URL(string: "https://www.leiphone.com/")!, kind: "AI journalism"),
+        .init(id: "ithome", name: "IT之家", feedURL: URL(string: "https://www.ithome.com/rss/")!, homepageURL: URL(string: "https://www.ithome.com/")!, kind: "Technology journalism"),
         .init(id: "google-ai", name: "Google AI", feedURL: URL(string: "https://blog.google/technology/ai/rss/")!, homepageURL: URL(string: "https://blog.google/technology/ai/")!, kind: "Official announcement"),
         .init(id: "deepmind", name: "Google DeepMind", feedURL: URL(string: "https://deepmind.google/blog/rss.xml")!, homepageURL: URL(string: "https://deepmind.google/blog/")!, kind: "Official research announcement"),
         .init(id: "nvidia-ai", name: "NVIDIA AI", feedURL: URL(string: "https://blogs.nvidia.com/blog/category/generative-ai/feed/")!, homepageURL: URL(string: "https://blogs.nvidia.com/")!, kind: "Official announcement"),

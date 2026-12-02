@@ -110,13 +110,3 @@ struct EmptyStateView: View {
     let message: String
     var body: some View { ContentUnavailableView(title, systemImage: symbol, description: Text(message)) }
 }
-
-struct ProBadge: View {
-    var body: some View {
-        Text("PRO").font(.caption2.bold()).tracking(1)
-            .padding(.horizontal, 10).padding(.vertical, 7)
-            .foregroundStyle(AppTheme.violet)
-            .background(AppTheme.violet.opacity(0.12), in: Capsule())
-            .accessibilityLabel("Pro")
-    }
-}

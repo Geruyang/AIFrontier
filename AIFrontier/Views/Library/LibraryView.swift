@@ -61,8 +61,8 @@ struct LibraryView: View {
                         NavigationLink(value: article) {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(translations.translated(article.title, language: settings.language)).lineLimit(2)
-                                if settings.language == .simplifiedChinese, translations.hasTranslation(for: article) {
-                                    Text("译文").font(.caption).foregroundStyle(.secondary)
+                                if settings.language == .simplifiedChinese, translations.hasAnyTranslation(for: article) {
+                                    Text(translations.hasTranslation(for: article) ? "译文" : "部分译文").font(.caption).foregroundStyle(.secondary)
                                 }
                             }
                         }

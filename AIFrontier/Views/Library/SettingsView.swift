@@ -3,7 +3,6 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var store: LocalStore
-    @EnvironmentObject private var purchases: PurchaseManager
     @State private var confirmReset = false
 
     var body: some View {
@@ -22,13 +21,9 @@ struct SettingsView: View {
                     PagePurposeView(core: level.coreContent.value(for: settings.language), purpose: level.purpose.value(for: settings.language))
                 }
             }
-            Section(settings.text("Subscription", "订阅")) {
-                HStack { Text(settings.text("Access", "访问权限")); Spacer(); Text(EntitlementPolicy.developerAccess ? settings.text("Developer · all content", "开发者 · 全部内容") : (purchases.hasPro ? "Pro" : "Free")).foregroundStyle(.secondary) }
-                if !EntitlementPolicy.developerAccess {
-                    Button(settings.text("Restore purchases", "恢复购买")) { Task { await purchases.restore() } }
-                    if let error = purchases.errorMessage { Text(error).font(.footnote).foregroundStyle(.red) }
-                    Link(settings.text("Manage subscription", "管理订阅"), destination: URL(string: "https://apps.apple.com/account/subscriptions")!)
-                }
+            Section(settings.text("Access", "访问权限")) {
+                Text(settings.text("All content is free", "全部内容免费"))
+                Link(settings.text("Manage previous subscriptions", "管理历史订阅"), destination: URL(string: "https://apps.apple.com/account/subscriptions")!)
             }
             Section(settings.text("Data & privacy", "数据与隐私")) {
                 NavigationLink(settings.text("Privacy summary", "隐私摘要")) { PrivacyView() }
@@ -54,13 +49,14 @@ struct SettingsView: View {
     }
 }
 
-private struct PrivacyView: View {
+struct PrivacyView: View {
     @EnvironmentObject private var settings: AppSettings
     var body: some View {
         List {
+            Link(settings.text("Read full privacy policy", "阅读完整隐私政策"), destination: URL(string: "https://github.com/Geruyang/AIFrontier/blob/main/docs/PRIVACY.md")!)
             disclosure("iphone", settings.text("Stored on device", "保存在本机"), settings.text("Language, learning progress, quiz scores, bookmarks, article cache, and machine translations. English news is translated on device using Apple Translation; a language-pack download may be required.", "语言、学习进度、测验分数、收藏、资讯缓存和机器译文。英文资讯通过 Apple 翻译在设备端处理，首次使用可能需要下载语言包。"))
             disclosure("network", settings.text("Sent to public sources", "发送至公开来源"), settings.text("Normal network request information, including IP address, may be visible to the source when you refresh or open an article.", "刷新或打开文章时，来源方可能看到包括 IP 地址在内的常规网络请求信息。"))
-            disclosure("apple.logo", settings.text("Handled by Apple", "由 Apple 处理"), settings.text("App downloads, purchases, trial eligibility, refunds, and subscription management.", "应用下载、购买、试用资格、退款和订阅管理。"))
+            disclosure("apple.logo", settings.text("Handled by Apple", "由 Apple 处理"), settings.text("App downloads and management of previous subscriptions.", "应用下载及历史订阅管理。"))
             disclosure("hand.raised", settings.text("Not collected by us", "我们不收集"), settings.text("No account, advertising identifier, precise location, contacts, or cross-app tracking.", "不收集账号、广告标识符、精确位置、通讯录，也不进行跨应用跟踪。"))
         }
         .navigationTitle(settings.text("Privacy summary", "隐私摘要"))
@@ -71,17 +67,18 @@ private struct PrivacyView: View {
     }
 }
 
-private struct TermsView: View {
+struct TermsView: View {
     @EnvironmentObject private var settings: AppSettings
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
+                Link("Apple Standard EULA", destination: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!)
                 Text(settings.text("Educational use", "教育用途")).font(.title2.bold())
                 Text(settings.text("Content is for learning and general information. It is not professional, medical, legal, or investment advice.", "内容用于学习和一般信息，不构成专业、医疗、法律或投资建议。"))
                 Text(settings.text("Sources and availability", "来源与可用性")).font(.title2.bold())
                 Text(settings.text("Public feeds belong to their respective publishers. Availability, accuracy, and licensing can change. The app may show cached or bundled content when a source is unavailable.", "公开订阅源归各发布者所有，其可用性、准确性和许可可能变化。来源不可用时，应用可能显示缓存或内置内容。"))
-                Text(settings.text("Subscriptions", "订阅")).font(.title2.bold())
-                Text(settings.text("Payment is charged to the Apple Account after purchase confirmation. Eligible introductory trials convert to the selected paid plan unless cancelled. Manage or cancel in Apple account settings.", "确认购买后，费用由 Apple 账户支付。符合资格的入门试用若未取消，将转为所选付费套餐。可在 Apple 账户设置中管理或取消。"))
+                Text(settings.text("Free access", "免费使用")).font(.title2.bold())
+                Text(settings.text("All lessons and quizzes are free. If you previously subscribed, you can check your subscription in your Apple Account.", "全部课程和测验免费。曾经订阅的用户可在 Apple 账户中查看订阅状态。"))
             }.padding()
         }
         .navigationTitle(settings.text("Terms of use", "使用条款"))

@@ -10,12 +10,12 @@ settings:
     DEVELOPMENT_TEAM: VA8X63NPCS
     CODE_SIGN_STYLE: Automatic
     ENABLE_USER_SCRIPT_SANDBOXING: YES
-    CURRENT_PROJECT_VERSION: 7
-    MARKETING_VERSION: 1.5.0
+    CURRENT_PROJECT_VERSION: 11
+    MARKETING_VERSION: 1.6.0
     ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: YES
   configs:
     Debug:
-      SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) DEBUG DEVELOPER_ACCESS"
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) DEBUG"
     Release:
       SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited)"
 targets:
@@ -44,14 +44,11 @@ targets:
       testTargets:
         - AIFrontierTests
         - AIFrontierUITests
-      storeKitConfiguration: AIFrontier/Resources/AIFrontier.storekit
   AIFrontierTests:
     type: bundle.unit-test
     platform: iOS
     sources:
       - path: AIFrontierTests
-      - path: AIFrontier/Resources/AIFrontier.storekit
-        buildPhase: resources
     dependencies:
       - target: AIFrontier
     settings:
@@ -61,7 +58,8 @@ targets:
   AIFrontierUITests:
     type: bundle.ui-testing
     platform: iOS
-    sources: AIFrontierUITests
+    sources:
+      - path: AIFrontierUITests
     dependencies:
       - target: AIFrontier
     settings:

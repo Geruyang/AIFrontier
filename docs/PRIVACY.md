@@ -1,6 +1,6 @@
 # AI Frontier Privacy Policy / 隐私政策
 
-Effective date / 生效日期：29 September 2026 / 2026 年 9 月 29 日。
+Effective date / 生效日期：1 December 2026 / 2026 年 12 月 1 日。
 
 ## English
 
@@ -12,7 +12,7 @@ AI Frontier is a learning app and public-feed news reader. It does not require a
 
 **Translation.** The app uses Apple's Translation framework to translate English news titles and summaries on device. Apple may require a language download. The app does not send news text to a developer-operated translation service. Translations are cached locally and may contain errors.
 
-**Purchases and Apple services.** Apple handles purchases, payment information, subscription management, refunds and introductory-offer eligibility. The app uses StoreKit transaction information locally to determine your subscription access. The developer may receive the standard reports Apple makes available to developers; Apple's own privacy policy also applies to its services.
+**Purchases and Apple services.** All app content is free. The app does not offer purchases or read StoreKit transactions to determine access. Apple handles app downloads and any previous subscriptions, payment information and refunds. The developer may receive the standard reports Apple makes available to developers; Apple's own privacy policy also applies to its services.
 
 **Tracking.** The app does not include advertising or analytics SDKs, request an advertising identifier, or track you across other companies' apps or websites. It does not request access to your precise location or contacts.
 
@@ -30,7 +30,7 @@ AI Frontier 是一款学习与公开订阅源资讯阅读应用，无需注册�
 
 **翻译。** 应用使用 Apple 翻译框架，在设备端翻译英文资讯标题与摘要。Apple 可能要求下载语言资源。应用不会将资讯文本发送至开发者运营的翻译服务器。译文缓存在本机，可能存在错误。
 
-**购买与 Apple 服务。** Apple 处理购买、付款信息、订阅管理、退款及优惠资格。应用在本机使用 StoreKit 交易信息判断订阅权益。开发者可能收到 Apple 向开发者提供的标准报表；Apple 服务同时适用 Apple 的隐私政策。
+**购买与 Apple 服务。** 全部应用内容免费。应用不提供购买，也不读取 StoreKit 交易来决定访问权限。Apple 处理应用下载以及历史订阅、付款信息和退款。开发者可能收到 Apple 向开发者提供的标准报表；Apple 服务同时适用 Apple 的隐私政策。
 
 **跟踪。** 应用不集成广告或分析 SDK，不请求广告标识符，也不跨其他公司的应用或网站跟踪用户。不请求精确位置或通讯录权限。
 

@@ -1,5 +1,7 @@
 # AI Frontier
 
+> App Store 候选版 1.5.1（8）的发行包、截图、商店文案与待办事项见 [上架准备报告](docs/app-store-1.5.1/README.md)。尚未上传或提交审核。
+
 AI Frontier is a local-first iOS app for structured AI learning and AI news tracking. English is the default interface language, with Simplified Chinese available in Settings.
 
 ## Version 1.5.0
@@ -15,21 +17,30 @@ AI Frontier is a local-first iOS app for structured AI learning and AI news trac
 
 See the [verified source catalog](docs/NEWS-SOURCES-1.5.0.md), [launch design](docs/LAUNCH-SCREEN-1.5.md), and [verification](docs/VERIFICATION-1.5.0.md). [Scheduling details](docs/NEWS-SOURCES.md) and the [1.4 interface redesign](docs/IMPROVEMENTS-1.4.0.md) remain available.
 
+## News improvements on 2026-10-09
+
+News now opens on Latest, followed by Important and Saved. The catalog adds QbitAI, Leiphone, 36Kr and ITHome, bringing it to 68 feeds. Chinese AI headlines are recognized and at least one third of the selected catalog covers China AI when qualifying reports are available; the latest list remains chronological. A source outage is shown explicitly.
+
+Apple Translation explicitly prefers high-fidelity models on iOS 26.4 and later, with Apple's automatic fallback and the existing iOS 18 translation path. RSS text now decodes HTML entities and keeps complete summary sentences where possible. A v2 translation cache refreshes previous translations while preserving news bookmarks.
+
+See [implementation and verification](docs/NEWS-IMPROVEMENTS-2026-10-09.md).
+
 ## Included features
 
 - Learning levels describe experience rather than school stages. Learning objectives are available on demand in both languages.
 - 600 bilingual learning units: 200 Beginner, 200 Fundamentals, and 200 Advanced
 - 1,800 explanation sections covering concepts, applications, and practical boundaries; 720 explicit example blocks and original local diagrams
-- 1,980 questions with their complete example context, answer explanations, local progress, and best scores
+- 1,980 questions with their complete example context, answer explanations, local progress, and best scores; answer choices are independently shuffled once per quiz attempt
 - 540 new concept-first micro-lessons with independently authored English and Chinese explanations; search by concept or application
 - Chapter/paper references in each lesson; see CONTENT_SOURCES.md for the full curriculum and source list
-- Significant AI announcements from the past calendar month, fetched directly on device from 64 publisher feeds
+- Significant AI announcements from the past calendar month, fetched directly on device from 68 publisher feeds
 - Five-minute checks while active, refresh when due on return, and immediate pull-to-refresh
 - Date validation, tracking-free URL deduplication, local importance ranking, and offline recovery and publisher availability details
 - Current-month news cache and bookmarks; no dated built-in briefs masquerading as live news
-- Automatic on-device English-to-Simplified-Chinese translation of fetched news titles and summaries, matching cached translations to exact source text; original English remains available
+- Automatic on-device English-to-Simplified-Chinese translation of fetched news titles and summaries, with headlines translated first, visible progress, partial-result retention, and retry for unfinished text; original English remains available even during partial failure
+- Saved articles retain their cached translations across restarts; unreferenced translations expire after 32 days
 - Local trend summaries with an explicit sample boundary and related-story navigation
-- StoreKit 2 monthly and annual subscriptions with a seven-day introductory trial configuration
+- Free access to all 600 lessons and quizzes
 - Background refresh requests, privacy manifest, privacy summary, terms, and local data deletion
 - No app-owned server, account system, cloud database, cloud model API, or analytics SDK
 
@@ -41,7 +52,7 @@ See the [verified source catalog](docs/NEWS-SOURCES-1.5.0.md), [launch design](d
 
 ## Open and run
 
-Open `AIFrontier.xcodeproj`, choose the `AIFrontier` scheme, and run on an iPhone or iPad simulator. The shared scheme uses `AIFrontier/Resources/AIFrontier.storekit` for local StoreKit simulation.
+Open `AIFrontier.xcodeproj`, choose the `AIFrontier` scheme, and run on an iPhone or iPad simulator.
 
 ## Build and test
 
@@ -63,7 +74,7 @@ xcodebuild -project AIFrontier.xcodeproj -scheme AIFrontier \
 
 The current verification record is in `docs/VERIFICATION-1.5.0.md`; earlier results remain in `docs/VERIFICATION-1.4.0.md`. `TEST_REPORT.md` records the earlier 1.2.1 release.
 
-Debug builds, including the desktop installer, define `DEVELOPER_ACCESS` and open all content for the owner. Release builds exclude that flag and use verified StoreKit entitlements. Developer access is a build setting, not a simulated purchase, login, or hidden public unlock switch.
+Debug and Release builds both provide free access to the entire curriculum.
 
 The first news translation may ask to download Apple language resources. Translation runs locally afterwards. The native translation engine cannot run on an iOS simulator; simulator tests validate the adapter, cache, fallback, and interface using explicitly isolated fixtures.
 
@@ -109,9 +120,4 @@ News significance is selected locally using release, research, safety, policy, a
 
 ## App Store setup
 
-Before distribution, create the following auto-renewable subscriptions in one App Store Connect subscription group:
-
-- `com.geruyang.aifrontier.pro.monthly`
-- `com.geruyang.aifrontier.pro.annual`
-
-Configure a one-week free introductory offer for both products. Apple determines eligibility and handles payment, renewal, restoration, and subscription management.
+All 600 lessons, quizzes and existing features are free. The app does not use StoreKit purchases or subscription entitlements. Download pricing must remain free in App Store Connect, and legacy subscription products must be removed from sale to stop new sign-ups and renewals. Settings retains Apple's subscription-management link for previous subscribers.

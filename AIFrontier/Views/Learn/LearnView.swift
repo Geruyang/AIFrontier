@@ -3,10 +3,8 @@ import SwiftUI
 struct LearnView: View {
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var store: LocalStore
-    @EnvironmentObject private var purchases: PurchaseManager
     @State private var selectedLevel: AudienceLevel?
     @State private var didInitializeLevel = false
-    @State private var showPaywall = false
     @State private var searchText = ""
     @State private var visibleLimits: [String: Int] = [:]
 
@@ -59,13 +57,6 @@ struct LearnView: View {
         .navigationTitle(settings.text("Learn", "学习"))
         .searchable(text: $searchText, prompt: settings.text("Search concepts and applications", "搜索概念与应用"))
         .navigationDestination(for: Lesson.self) { LessonDetailView(lesson: $0) }
-        .toolbar {
-            if !purchases.hasPro {
-                Button { showPaywall = true } label: { ProBadge() }
-                    .accessibilityIdentifier("learn.pro")
-            }
-        }
-        .sheet(isPresented: $showPaywall) { PaywallView() }
         .onAppear {
             if !didInitializeLevel { selectedLevel = settings.preferredLevel; didInitializeLevel = true }
         }
@@ -122,15 +113,9 @@ struct LearnView: View {
                 .font(.title2.bold()).foregroundStyle(AppTheme.navy)
             Text(track.coreContent.value(for: settings.language)).font(.subheadline).foregroundStyle(.secondary)
             ForEach(Array(lessons.prefix(limit))) { lesson in
-                if lesson.isFree || purchases.hasPro {
-                    NavigationLink(value: lesson) { LessonRow(lesson: lesson, locked: false) }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("lesson.\(lesson.id)")
-                } else {
-                    Button { showPaywall = true } label: { LessonRow(lesson: lesson, locked: true) }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("lesson.\(lesson.id)")
-                }
+                NavigationLink(value: lesson) { LessonRow(lesson: lesson) }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("lesson.\(lesson.id)")
             }
             if limit < lessons.count {
                 Button(settings.text("Show \(min(10, lessons.count - limit)) more · \(limit) of \(lessons.count) shown", "再显示 \(min(10, lessons.count - limit)) 节 · 已显示 \(limit) / \(lessons.count) 节")) {
@@ -147,7 +132,6 @@ private struct LessonRow: View {
     @EnvironmentObject private var settings: AppSettings
     @EnvironmentObject private var store: LocalStore
     let lesson: Lesson
-    let locked: Bool
 
     var body: some View {
         HStack(spacing: 12) {
@@ -166,7 +150,7 @@ private struct LessonRow: View {
                 .font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
-            Image(systemName: locked ? "lock.fill" : "chevron.right").foregroundStyle(.tertiary)
+            Image(systemName: "chevron.right").foregroundStyle(.tertiary)
         }
         .modifier(SurfaceCard())
         .contentShape(Rectangle())

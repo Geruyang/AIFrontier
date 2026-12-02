@@ -1,4 +1,5 @@
 import Foundation
+import NaturalLanguage
 
 protocol FeedFetching: Sendable {
     func data(from url: URL) async throws -> Data
@@ -38,20 +39,20 @@ enum NewsSelection {
     static func importance(of article: NewsArticle) -> Int {
         let title = article.title.lowercased()
         let context = (title + " " + article.summary + " " + article.categories.joined(separator: " ")).lowercased()
-        let ai = #"(\bai\b|artificial intelligence|generative|language model|\bllm\b|\bgpt[- ]|chatgpt|gemini|deepmind|neural|robotics|\bgpu\b|blackwell|rubin|machine learning|\bclaude\b|\banthropic\b|\bllama\b|\bmistral\b|\bqwen\b|\bdeepseek\b|\bcopilot\b)"#
+        let ai = #"((?<![a-z])ai(?![a-z])|artificial intelligence|generative|language model|(?<![a-z])llm(?![a-z])|(?<![a-z])gpt[- ]|chatgpt|gemini|deepmind|neural|robotics|\bgpu\b|blackwell|rubin|machine learning|claude|anthropic|llama|mistral|qwen|deepseek|copilot|人工智能|大模型|语言模型|生成式|机器学习|深度学习|神经网络|智能体|具身|机器人|通义|千问|文心|混元|智谱|昇腾)"#
         guard context.range(of: ai, options: .regularExpression) != nil else { return 0 }
-        let exclude = #"(how to|how-to|tutorial|beginner|podcast|webinar|event recap|meet the team|course|tips for)"#
+        let exclude = #"(how to|how-to|tutorial|beginner|podcast|webinar|event recap|meet the team|course|tips for|教程|入门指南|如何训练|课程|活动回顾)"#
         guard title.range(of: exclude, options: .regularExpression) == nil else { return 0 }
         var score = 0
         for (pattern, weight) in [
-            (#"(introduc|launch|releas|unveil|announc|now available|open.source)"#, 3),
-            (#"(breakthrough|benchmark|research|reasoning|frontier|new model|new chip|new gpu)"#, 2),
-            (#"(safety|security|regulat|governance|privacy|policy|partnership|acqui|funding|invest)"#, 2),
-            (#"(model|agent|robot|chip|infrastructure|supercomput|multimodal|video generation)"#, 1)
+            (#"(introduc|launch|releas|unveil|announc|now available|open.source|发布|推出|上线|开源|宣布|亮相)"#, 3),
+            (#"(breakthrough|benchmark|research|reasoning|frontier|new model|new chip|new gpu|突破|研究|推理|登顶|刷新|首个|首次|新模型|新芯片)"#, 2),
+            (#"(safety|security|regulat|governance|privacy|policy|partnership|acqui|funding|invest|安全|监管|治理|隐私|政策|合作|收购|融资|投资)"#, 2),
+            (#"(model|agent|robot|chip|infrastructure|supercomput|multimodal|video generation|模型|智能体|机器人|芯片|算力|多模态|视频生成)"#, 1)
         ] where title.range(of: pattern, options: .regularExpression) != nil {
             score += weight
         }
-        if score < 2, context.range(of: #"(launch|release|announc|introduc|new model|safety|partnership)"#, options: .regularExpression) != nil {
+        if score < 2, context.range(of: #"(launch|release|announc|introduc|new model|safety|partnership|发布|推出|开源|突破|研究|安全|合作)"#, options: .regularExpression) != nil {
             score = 2
         }
         return score
@@ -70,7 +71,15 @@ enum NewsSelection {
         return components.url ?? url
     }
 
-    static func select(_ input: [NewsArticle], now: Date) -> [NewsArticle] {
+    /// Conservative headline-based coverage; incidental mentions in global summaries do not satisfy the quota.
+    static func isChinaAI(_ article: NewsArticle) -> Bool {
+        // The lead names the subject; a subtitle comparing a foreign release with Qwen is not a China release.
+        let context = String(article.title.split(maxSplits: 1, whereSeparator: { $0 == ":" || $0 == "：" }).first ?? Substring(article.title)).lowercased()
+        let subjects = #"(\bchina\b|\bchinese\b|deepseek|qwen|alibaba|baidu|tencent|bytedance|huawei|moonshot|minimax|zhipu|tsinghua|peking university|中国|国产|国内|本土|阿里|通义|千问|百度|文心|腾讯|混元|字节|豆包|华为|昇腾|智谱|月之暗面|阶跃星辰|商汤|科大讯飞|快手|可灵|小米|清华|北京大学|北大|中科院|中国科学院|上海交大|复旦|浙江大学|浙大)"#
+        return context.range(of: subjects, options: .regularExpression) != nil
+    }
+
+    static func select(_ input: [NewsArticle], now: Date, balancingChinaCoverage: Bool = true) -> [NewsArticle] {
         let cutoff = monthStart(relativeTo: now)
         var unique: [String: NewsArticle] = [:]
         // Deterministic order also makes duplicate handling independent of network completion order.
@@ -88,9 +97,21 @@ enum NewsSelection {
                                   languageCode: article.languageCode, categories: article.categories, isReviewed: false)
             }
         }
-        return Array(unique.values.sorted {
+        let latest = unique.values.sorted {
             $0.publishedAt == $1.publishedAt ? $0.id < $1.id : $0.publishedAt > $1.publishedAt
-        }.prefix(200))
+        }
+        guard balancingChinaCoverage else { return Array(latest.prefix(200)) }
+        let china = latest.filter(isChinaAI)
+        // When China sources are unavailable, show real available news; the UI explains the shortfall.
+        guard !china.isEmpty else { return Array(latest.prefix(200)) }
+        let count = min(200, latest.count, china.count * 3)
+        let reserved = Array(china.prefix((count + 2) / 3))
+        let reservedIDs = Set(reserved.map(\.id))
+        let remaining = latest.filter { !reservedIDs.contains($0.id) }.prefix(count - reserved.count)
+        // Quotas choose membership only. "Latest" always preserves chronological order.
+        return (reserved + remaining).sorted {
+            $0.publishedAt == $1.publishedAt ? $0.id < $1.id : $0.publishedAt > $1.publishedAt
+        }
     }
 }
 
@@ -240,7 +261,8 @@ final class NewsService: ObservableObject {
             try Task.checkCancellation()
             let parsed = try FeedParser.parse(data: data, source: source)
             // Discard old/non-AI entries off the main actor before merging the catalog.
-            return (source.name, .success(NewsSelection.select(parsed, now: clock())))
+            // Apply the coverage quota after merging every source, not within individual feeds.
+            return (source.name, .success(NewsSelection.select(parsed, now: clock(), balancingChinaCoverage: false)))
         } catch { return (source.name, .failure(error)) }
     }
 
@@ -314,22 +336,65 @@ private final class FeedXMLDelegate: NSObject, XMLParserDelegate {
 
     private func finishItem() {
         let title = clean(item["title"] ?? "")
-        let summary = String(clean(item["summary"] ?? item["description"] ?? item["content"] ?? item["content:encoded"] ?? "").prefix(600))
+        let summary = excerpt(clean(item["summary"] ?? item["description"] ?? item["content"] ?? item["content:encoded"] ?? ""))
         let link = atomLink ?? item["link"] ?? item["guid"] ?? item["id"] ?? ""
         guard !title.isEmpty, let url = URL(string: link.trimmingCharacters(in: .whitespacesAndNewlines)),
               ["http", "https"].contains(url.scheme?.lowercased() ?? ""), url.host != nil,
               let date = ["published", "pubdate", "dc:date", "updated"].lazy.compactMap({ self.item[$0].flatMap(Self.parseDate) }).first else { return }
         articles.append(.init(id: item["guid"] ?? item["id"] ?? url.absoluteString, title: title,
                              summary: summary, url: url, sourceName: source.name, publishedAt: date,
-                             languageCode: "en", categories: categories, isReviewed: false))
+                             languageCode: Self.languageCode(for: title + " " + summary),
+                             categories: categories, isReviewed: false))
+    }
+
+    private static func languageCode(for text: String) -> String {
+        let recognizer = NLLanguageRecognizer()
+        recognizer.processString(text)
+        if [.simplifiedChinese, .traditionalChinese].contains(recognizer.dominantLanguage) { return "zh-Hans" }
+        // Short mixed headlines can be misidentified (e.g. "DeepSeek新版本上线").
+        // A quoted Chinese term in otherwise English prose must still be translated.
+        let han = text.unicodeScalars.filter { (0x3400...0x4DBF).contains($0.value) || (0x4E00...0x9FFF).contains($0.value) }.count
+        let latin = text.unicodeScalars.filter { (65...90).contains($0.value) || (97...122).contains($0.value) }.count
+        return han > 0 && han * 4 >= latin ? "zh-Hans" : "en"
+    }
+
+    private func excerpt(_ text: String) -> String {
+        guard text.count > 600 else { return text }
+        let prefix = String(text.prefix(600))
+        // Complete sentences give the translation engine better context than arbitrary character cuts.
+        if let boundary = prefix.range(of: #"[.!?。！？](?=\s|$)"#, options: [.regularExpression, .backwards]) {
+            return String(prefix[..<boundary.upperBound])
+        }
+        let shortened = String(prefix.prefix(599))
+        let boundary = shortened.lastIndex(of: " ") ?? shortened.endIndex
+        return String(shortened[..<boundary]) + "…"
     }
 
     private func clean(_ value: String) -> String {
-        let stripped = value.replacingOccurrences(of: "<[^>]+>", with: " ", options: .regularExpression)
-        let decoded = stripped.replacingOccurrences(of: "&amp;", with: "&")
+        // Only recognized HTML tags are markup. XMLParser has already decoded
+        // entities, so a broad <...> regex would erase mathematical comparisons.
+        let tags = #"(?i)</?(?:a|abbr|address|article|aside|b|bdi|bdo|blockquote|br|caption|center|cite|code|col|colgroup|dd|del|details|dfn|div|dl|dt|em|figcaption|figure|font|footer|h[1-6]|header|hr|i|img|ins|kbd|li|main|mark|nav|ol|p|pre|q|rp|rt|ruby|s|samp|section|small|span|strike|strong|sub|summary|sup|table|tbody|td|th|thead|time|tr|tt|u|ul|var|wbr)(?=[\s/>])(?:[^<>\"']|\"[^\"]*\"|'[^']*')*>"#
+        let withoutComments = value.replacingOccurrences(of: #"(?s)<!--.*?-->"#, with: " ", options: .regularExpression)
+        let stripped = withoutComments.replacingOccurrences(of: tags, with: " ", options: .regularExpression)
+        var decoded = stripped.replacingOccurrences(of: "&amp;", with: "&")
             .replacingOccurrences(of: "&quot;", with: "\"").replacingOccurrences(of: "&#39;", with: "'")
-            .replacingOccurrences(of: "&nbsp;", with: " ").replacingOccurrences(of: "&#8217;", with: "'")
+            .replacingOccurrences(of: "&nbsp;", with: " ")
             .replacingOccurrences(of: "&lt;", with: "<").replacingOccurrences(of: "&gt;", with: ">")
+        for (entity, character) in ["&ldquo;": "“", "&rdquo;": "”", "&lsquo;": "‘", "&rsquo;": "’",
+                                    "&mdash;": "—", "&ndash;": "–", "&hellip;": "…", "&apos;": "'",
+                                    "&copy;": "©", "&reg;": "®", "&trade;": "™", "&bull;": "•"] {
+            decoded = decoded.replacingOccurrences(of: entity, with: character)
+        }
+        // RSS CDATA may still contain decimal/hex HTML entities after XMLParser runs.
+        let numeric = try! NSRegularExpression(pattern: #"&#(?:[xX]([0-9a-fA-F]+)|([0-9]+));"#)
+        let matches = numeric.matches(in: decoded, range: NSRange(decoded.startIndex..., in: decoded))
+        for match in matches.reversed() {
+            let hexadecimal = match.range(at: 1).location != NSNotFound
+            guard let digits = Range(match.range(at: hexadecimal ? 1 : 2), in: decoded),
+                  let value = UInt32(decoded[digits], radix: hexadecimal ? 16 : 10),
+                  let scalar = UnicodeScalar(value), let range = Range(match.range, in: decoded) else { continue }
+            decoded.replaceSubrange(range, with: String(scalar))
+        }
         return decoded.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
@@ -339,7 +404,7 @@ private final class FeedXMLDelegate: NSObject, XMLParserDelegate {
         if let date = iso.date(from: value) { return date }
         iso.formatOptions.insert(.withFractionalSeconds)
         if let date = iso.date(from: value) { return date }
-        for format in ["EEE, dd MMM yyyy HH:mm:ss Z", "EEE, d MMM yyyy HH:mm:ss Z", "EEE, dd MMM yyyy HH:mm:ss zzz", "yyyy-MM-dd'T'HH:mm:ssZ"] {
+        for format in ["EEE, dd MMM yyyy HH:mm:ss Z", "EEE, d MMM yyyy HH:mm:ss Z", "EEE, dd MMM yyyy HH:mm:ss zzz", "yyyy-MM-dd'T'HH:mm:ssZ", "yyyy-MM-dd HH:mm:ss Z"] {
             let formatter = DateFormatter()
             formatter.locale = Locale(identifier: "en_US_POSIX")
             formatter.isLenient = false
